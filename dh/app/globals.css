@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design fonts: the same files the server engine embeds, so the designer matches the proof. */
+@font-face { font-family: "Lato"; font-weight: 400; src: url("/fonts/Lato-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Lato"; font-weight: 700; src: url("/fonts/Lato-Bold.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Bebas Neue"; src: url("/fonts/BebasNeue-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Archivo Black"; src: url("/fonts/ArchivoBlack-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "DM Serif Display"; src: url("/fonts/DMSerifDisplay-Regular.ttf") format("truetype"); font-display: swap; }
+
+:root { color-scheme: light; }
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-stock text-ink font-body antialiased; font-size: 16px; line-height: 1.5; }
+
+h1, h2, h3 { @apply font-display; letter-spacing: -0.02em; line-height: 1.05; }
+
+:focus-visible { outline: 2px solid #D4006F; outline-offset: 2px; }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50; min-height: 44px; }
+  .btn-primary { @apply btn bg-magenta text-white hover:bg-magenta-dark; }
+  .btn-ghost { @apply btn border border-ink/20 bg-sheet text-ink hover:border-ink; }
+  .btn-sm { min-height: 36px; @apply px-3.5 py-1.5 text-xs; }
+  .field { @apply w-full rounded-lg border border-rule bg-sheet px-3 py-2.5 text-base text-ink outline-none transition-colors focus:border-ink; }
+  .label { @apply mb-1 block text-sm font-medium text-slate; }
+  .panel { @apply rounded-2xl bg-sheet p-5 sm:p-6; }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  /* Crop marks: the one decorative device, borrowed from the press sheet. */
+  .crop { position: relative; }
+  .crop::before, .crop::after { content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none; transition: transform .25s ease; }
+  .crop::before { top: -7px; left: -7px; border-top: 1px solid #15181D; border-left: 1px solid #15181D; }
+  .crop::after { bottom: -7px; right: -7px; border-bottom: 1px solid #15181D; border-right: 1px solid #15181D; }
+  .crop:hover::before { transform: translate(-3px, -3px); }
+  .crop:hover::after { transform: translate(3px, 3px); }
+}
+
+@keyframes price-tick { from { transform: translateY(4px); opacity: .4 } to { transform: none; opacity: 1 } }
+.tick { animation: price-tick .18s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
