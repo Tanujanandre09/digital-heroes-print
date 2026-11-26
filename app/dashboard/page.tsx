@@ -15,8 +15,10 @@ export default async function Dashboard() {
   const sb = supabaseServer(); // RLS limits every query below to this customer's rows
   const [{ data: profile }, { data: orders }, { data: designs }] = await Promise.all([
     sb.from("profiles").select("*").eq("id", s.id).single(),
-    sb.from("orders").select("id, number, stage, paid, total_pence, created_at, files_ready, order_items(quantity, config, products(name), proofs(id, version, status))").order("created_at", { ascending: false }),
-    sb.from("designs").select("id, name, config, design, kind, updated_at, products(name, slug, materials)").order("updated_at", { ascending: false }).limit(12),
+    sb.from("orders").select("id, number, stage, paid, total_pence, created_at, files_ready, order_items(quantity, config, products(name), proofs(id, version, status))").eq("user_id", s.id)
+.order("created_at", { ascending: false }),
+    sb.from("designs").select("id, name, config, design, kind, updated_at, products(name, slug, materials)").eq("user_id", s.id)
+.order("updated_at", { ascending: false }).limit(12),
   ]);
 
   const activeProofs = (orders ?? []).flatMap((o: any) =>
