@@ -1,4 +1,5 @@
 import "server-only";
+import crypto from "node:crypto";
 import Stripe from "stripe";
 import type { DesignDoc } from "../types";
 import { createProof } from "./engine";
@@ -8,16 +9,59 @@ import { supabaseAdmin } from "./supabase";
 const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 export const stripe = () => (process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null);
 
+/** Razorpay credentials. Razorpay is used when configured (it onboards Indian businesses directly; Stripe India is invite-only). */
+export const razorpay = () =>
+  process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET
+    ? { keyId: process.env.RAZORPAY_KEY_ID, secret: process.env.RAZORPAY_KEY_SECRET }
+    : null;
+
+/** Creates a Razorpay order for the server-computed total and stores its id on our order. */
+export async function razorpayOrderFor(orderId: string) {
+  const r = razorpay();
+  if (!r) throw new Error("Razorpay is not configured");
+  const sb = supabaseAdmin();
+  const { data: o } = await sb.from("orders").select("id, number, total_pence, currency, payment_ref, paid").eq("id", orderId).single();
+  if (!o) throw new Error("Order not found");
+  if (o.payment_ref?.startsWith("order_")) return o.payment_ref as string; // reuse while unpaid
+  const res = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: {
+      Authorization: "Basic " + Buffer.from(`${r.keyId}:${r.secret}`).toString("base64"),
+      "Content-Type": "application/json",
+    },
+    // Amount is in the currency's minor unit (paise / pence), exactly as stored.
+    body: JSON.stringify({ amount: o.total_pence, currency: o.currency, receipt: `DH${o.number}`, notes: { order_id: o.id } }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.id) throw new Error(`Razorpay order failed: ${body?.error?.description ?? res.status}`);
+  await sb.from("orders").update({ payment_ref: body.id }).eq("id", o.id);
+  return body.id as string;
+}
+
+/** Razorpay signs order_id|payment_id with the key secret; compare in constant time. */
+export function verifyRazorpaySignature(rzpOrderId: string, paymentId: string, signature: string) {
+  const r = razorpay();
+  if (!r) return false;
+  const expected = crypto.createHmac("sha256", r.secret).update(`${rzpOrderId}|${paymentId}`).digest("hex");
+  const a = Buffer.from(expected), b = Buffer.from(String(signature));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 /**
- * Returns where to send the customer to pay. With Stripe configured that's a
- * hosted Checkout page; without it (demo mode) the order is marked paid
- * straight away so the full flow can be tested.
+ * Returns where to send the customer to pay. Priority: Razorpay (our pay page
+ * opens Razorpay Checkout), then Stripe (hosted Checkout page). With neither
+ * configured (demo mode) the order is marked paid straight away so the full
+ * flow can be tested.
  */
 export async function startPayment(orderId: string): Promise<string> {
   const sb = supabaseAdmin();
   const { data: o } = await sb.from("orders").select("id, number, total_pence, currency, paid, profiles(email), order_items(quantity, products(name))").eq("id", orderId).single();
   if (!o) throw new Error("Order not found");
   if (o.paid) return `/dashboard/orders/${o.id}`;
+  if (razorpay()) {
+    await razorpayOrderFor(o.id);
+    return `/dashboard/orders/${o.id}/pay`;
+  }
   const s = stripe();
   if (!s) {
     await finalizeOrder(o.id, "demo-checkout");

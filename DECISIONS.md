@@ -90,3 +90,13 @@ The brief says: where it is silent, make a reasonable decision, document it and 
   (thousands of rows) should move to a background job (Supabase Edge Function or a queue).
 - Uploaded PDF/AI artwork is passed through rather than rendered on the proof.
 - Admins can't edit a customer's artwork in the designer; they move stages and regenerate files.
+
+## Payment gateway choice
+- The brief allows "Stripe or an equivalent PCI-compliant provider". Stripe accounts in India are invite-only,
+  so Razorpay is integrated as the active gateway (test mode); the Stripe Checkout path is kept and is used if
+  Stripe keys are configured instead. With no keys at all, a demo checkout keeps every flow testable.
+- The browser never decides that an order is paid: the server verifies Razorpay's HMAC signature
+  (order_id|payment_id) and that the Razorpay order belongs to this order before marking it paid. Amounts are
+  always the server-computed total.
+- Razorpay settles in INR, so the deployment sets NEXT_PUBLIC_CURRENCY=INR. Prices are stored in minor units,
+  so the same pricing engine works in any currency.

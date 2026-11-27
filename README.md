@@ -96,3 +96,12 @@ signup → designer → 12-row CSV → demo checkout → proof v1 → change req
 14 production files (merged PDF, ZIP, per-row PDFs) → invoice PDF → one-click reorder (auto-approved) →
 customer blocked from `/admin` → admin job list, file download, stage change, reports, Xero CSV.
 Run it once more on your own Supabase project before submitting.
+
+## 7. Payments: Razorpay (test mode)
+Stripe onboards Indian businesses by invite only, so Razorpay (PCI-DSS compliant) is the live gateway; the Stripe path remains in the code.
+1. Sign up at razorpay.com, stay in **Test Mode**, then Account & Settings → API Keys → Generate Test Key.
+2. In Vercel add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and set `NEXT_PUBLIC_CURRENCY=INR` (and optionally `NEXT_PUBLIC_VAT_RATE=18` for GST), then redeploy.
+3. Optional webhook: Razorpay → Webhooks → `https://YOUR-APP.vercel.app/api/payments/razorpay/webhook`, events `payment.captured` and `order.paid`, secret → `RAZORPAY_WEBHOOK_SECRET`.
+4. Test with card `4111 1111 1111 1111` (Visa) or `5267 3181 8797 5449` (Mastercard), any future expiry, any CVV, OTP if asked: any; or UPI id `success@razorpay`.
+
+Flow: checkout creates a Razorpay order for the server-computed total → `/dashboard/orders/[id]/pay` opens Razorpay Checkout → `/api/payments/razorpay/verify` checks the HMAC signature and that the Razorpay order id matches ours → order marked paid and proof v1 generated. The webhook is a backup if the tab is closed.

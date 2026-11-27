@@ -27,5 +27,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|fonts|favicon.ico|api/stripe/webhook).*)"],
+  matcher: ["/((?!_next/static|_next/image|fonts|favicon.ico|api/stripe/webhook|api/payments/razorpay/webhook).*)"],
 };
